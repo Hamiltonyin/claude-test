@@ -54,7 +54,7 @@ jobs:
       - name: 生成缺失的日语音频（ja-JP-NanamiNeural，已有文件不覆盖）
         run: python3 scripts/gen_audio.py --library jp/public/content/library.json --out jp/public/audio --voice ja-JP-NanamiNeural --lang ja --text-key speak --allow-fail ${{ inputs.force_audio && '--force' || '' }}
       - name: 生成缺失的英语音频（en-US-JennyNeural，已有文件不覆盖）
-        run: python3 scripts/gen_audio.py --library en/public/content/library.json --out en/public/audio --voice en-US-JennyNeural --rate -5% --lang en --text-key speak --allow-fail ${{ inputs.force_audio && '--force' || '' }}
+        run: python3 scripts/gen_audio.py --library en/public/content/library.json --out en/public/audio --voice en-US-JennyNeural --rate=-5% --lang en --text-key speak --allow-fail ${{ inputs.force_audio && '--force' || '' }}
       - name: 提交新增音频
         run: |
           git config user.name "thai30-bot"; git config user.email "bot@users.noreply.github.com"
