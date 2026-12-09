@@ -38,9 +38,6 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
   const Rom = ({ roman }: { roman: string }) => K === 'lyr' ? <Chunks roman={roman} /> : <ColorRoman roman={roman} />
   // 滚轴中间那句的拼音可以点：点一个音节，下方显示它的元音（泰文怎么写、长短、尾辅音）
   const [vq, setVq] = useState<ReturnType<typeof lookupSyllable>>(null)
-  const TapRom = ({ roman }: { roman: string }) => K === 'lyr'
-    ? <div className="lchunks">{roman.split('｜').map((c, i) => <TapRoman key={i} roman={c.trim()} onTap={syl => setVq(lookupSyllable(syl))} />)}</div>
-    : <TapRoman roman={roman} onTap={syl => setVq(lookupSyllable(syl))} />
   const [list, setList] = useState<Dlg[] | null>(null)
   const [cur, setCur] = useState<Dlg | null>(null)
   const [showRoman, setShowRoman] = useState(() => pref(K, 'roman', true))
@@ -55,7 +52,42 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
   const selN = Math.round(pos)
   useEffect(() => { setVq(null); setWq(null) }, [selN, cur?.id])   // 滑到别的句子：收起元音卡/词卡
   // 逐词：点泰文里的一个词 → 下方弹出这个词的读音和意思（再点一次或点 ✕ 返回）
-  const [wq, setWq] = useState<{ n: number; i: number; t: Tok } | null>(null)
+  const [wq, setWq] = useState<{ n: number; i: number; t: Tok; v?: ReturnType<typeof lookupSyllable>; syl?: number } | null>(null)
+  // 拼音音节 → 泰文里的第几个词：把每个词的拼音拆成音节，按顺序（忽略声调符号）和整句拼音对齐
+  const sylMap = (l: Line): number[] => {
+    const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const SEP = /[-\s｜,，]+/
+    const stream: [number, string][] = []
+    l.w?.forEach((t, i) => { if (t[0] === ' ') return; const ss = (t[1] && !t[1].startsWith('（') ? t[1] : t[0]).split(SEP).filter(Boolean); for (const x of ss) stream.push([i, norm(x)]) })
+    const out: number[] = []; let j = 0
+    for (const syl of l.roman.split(SEP).filter(Boolean)) {
+      const n = norm(syl); let hit = -1
+      for (let d = 0; d < 4 && j + d < stream.length; d++) if (stream[j + d][1] === n) { hit = j + d; break }
+      if (hit < 0) hit = Math.min(j, stream.length - 1)
+      out.push(stream[hit]?.[0] ?? -1); j = hit + 1
+    }
+    return out
+  }
+  const tapSyl = (l: Line, syl: string, idx: number) => {
+    const v = lookupSyllable(syl)
+    const ti = l.w && !edits[l.n]?.th ? sylMap(l)[idx] : -1, t = ti >= 0 ? l.w![ti] : null
+    if (!t || !t[2]) { setWq(null); setVq(v); return }   // 对不上词（或改过泰文）：只显示元音
+    setVq(null); setWq({ n: l.n, i: ti, t, v, syl: idx }); sayWord(t)
+  }
+  // 滚轴中间那句的拼音可以点：点一个音节 → 词卡（这个词的意思 + 这个音节的元音），泰文里对应的词同时高亮
+  const TapRom = ({ l }: { l: Line }) => {
+    // 高亮：这个词的所有音节（点泰文词或点拼音都一样）
+    const on = wq?.n === l.n ? sylMap(l).flatMap((ti, k) => ti === wq.i ? [k] : []) : []
+    if (K !== 'lyr') return <TapRoman roman={l.roman} on={on} onTap={(syl, i) => tapSyl(l, syl, i)} />
+    let base = 0
+    return <div className="lchunks">{l.roman.split('｜').map((c, i) => { const b = base; base += c.split(/[-\s,，]+/).filter(Boolean).length; return <TapRoman key={i} roman={c.trim()} base={b} on={on} onTap={(syl, k) => tapSyl(l, syl, k)} /> })}</div>
+  }
+  // 词卡可以上下拖动换位置（记住位置）
+  const [cardY, setCardY] = useState(() => pref('all', 'wcardY', 0))
+  const drag = useRef<{ y0: number; c0: number } | null>(null)
+  const dragStart = (e: React.PointerEvent) => { if ((e.target as HTMLElement).closest('button')) return; drag.current = { y0: e.clientY, c0: cardY }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) }
+  const dragMove = (e: React.PointerEvent) => { const d = drag.current; if (!d) return; setCardY(Math.max(-window.innerHeight * 0.7, Math.min(0, d.c0 + e.clientY - d.y0))) }
+  const dragEnd = () => { if (drag.current) { drag.current = null; savePref('all', 'wcardY', cardY) } }
   const sayWord = (t: Tok) => { stopAudio(); if (t[3]) void playFile(t[3], false).catch(() => playSystem(t[0], false).catch(() => {})); else void playSystem(t[0], false).catch(() => {}) }
   const tapWord = (e: React.MouseEvent, n: number, i: number, t: Tok) => {
     e.stopPropagation(); setVq(null)
@@ -66,13 +98,15 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
     if (!l.w || edits[l.n]?.th) return <div className={className} lang="th">{l.th}</div>   // 改过泰文：原来的切词对不上了
     return <div className={className + ' words'} lang="th" data-testid="th-words">{l.w.map((t, i) => t[2]
       ? <span key={i} className={'tw' + (wq?.n === l.n && wq.i === i ? ' on' : '')} onClick={e => tapWord(e, l.n, i, t)} data-testid="tw">{t[0]}</span>
-      : <span key={i}>{t[0]}</span>)}</div>
+      : <span key={i}>{t[0]}</span>)}</div>   // 点拼音时这里对应的词也会高亮（wq.i）
   }
   const WordCard = () => wq && (
-    <div className="wcard" data-testid="wcard" onClick={e => e.stopPropagation()}>
+    <div className="wcard" data-testid="wcard" onClick={e => e.stopPropagation()} style={{ transform: `translateY(${cardY}px)` }}
+      onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd}>
+      <i className="wcgrip" aria-hidden />
       <button className="wcsay" onClick={() => sayWord(wq.t)} aria-label="再听一遍" data-testid="wcard-say"><Speaker /></button>
       <div className="wcmain"><b className="th" lang="th">{wq.t[0]}</b><ColorRoman roman={wq.t[1]} className="wcrom" /></div>
-      <div className="wczh" data-testid="wcard-zh">{wq.t[2]}</div>
+      <div className="wczh" data-testid="wcard-zh">{wq.t[2]}{wq.v?.info && <small className="wcv" data-testid="wcard-vowel">「{wq.v.syl}」元音 {wq.v.info.rom} → <b lang="th">{wq.v.info.th}</b> {wq.v.info.len}{wq.v.finalNote && ` · 尾 ${wq.v.finalNote}`}{wq.v.tone && ` · ${wq.v.tone}`}</small>}</div>
       <button className="wcx" onClick={() => setWq(null)} aria-label="返回" data-testid="wcard-close">✕</button>
     </div>)
   const wheel = useRef<HTMLDivElement>(null)
@@ -308,7 +342,7 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
                     <div className="wic" style={lens(off, fit[l.n])} ref={el => { if (el) wics.current.set(l.n, el); else wics.current.delete(l.n) }}>
                     {secOf.get(l.n) && <div className="wsec">{secOf.get(l.n)}</div>}
                     {hidden ? <div className="th masked" lang="th">{mask(l)}</div> : k === sel ? <ThWords l={l} className={"th" + (l.th.length > 16 ? " long" : "")} /> : <div className={"th" + (l.th.length > 16 ? " long" : "")} lang="th">{l.th}</div>}
-                    {showRoman && !hidden && (k === sel ? <TapRom roman={l.roman} /> : <Rom roman={l.roman} />)}
+                    {showRoman && !hidden && (k === sel ? <TapRom l={l} /> : <Rom roman={l.roman} />)}
                     {showZh && <div className="dz">{l.zh}</div>}
                     </div>
                   </div>)
@@ -318,7 +352,7 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
           </div>
           <div className="wheelfoot">
             {vq && <VowelInfoCard q={vq} onClose={() => setVq(null)} />}
-            <WordCard />
+            {WordCard()}
             <div className="wnav">{act && <button className="gdot" onClick={() => wheelTo(Math.max(0, sel - 1))} disabled={sel <= 0} aria-label="上一句" data-testid="wheel-prev">▲</button>}<span className="wcount" data-testid="wheel-count">{sel + 1} / {lines.length}{selLine && edits[selLine.n] && <em className="edtag" data-testid={tp + '-edited'}> · 已改</em>}</span>{act && <button className="gdot" onClick={() => wheelTo(Math.min(lines.length - 1, sel + 1))} disabled={sel >= lines.length - 1} aria-label="下一句" data-testid="wheel-next">▼</button>}</div>
             {lines[sel] && <div className="wactions">{actions(lines[sel])}</div>}
           </div>
@@ -350,7 +384,7 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
             </div>)
         })() : <div key={i} className="dsec"><span>{(it0 as { sec: string }).sec}</span></div>)}
       </div>)}
-      {mode !== 'wheel' && <WordCard />}
+      {mode !== 'wheel' && WordCard()}
       <div className="dlgbar">{K === 'lyr' && <button className={'loopbtn' + (loop ? ' on' : '')} onClick={() => setLoop(!loop)} aria-label={loop ? '关闭循环' : '循环播放'} aria-pressed={loop} data-testid="lyr-loop">🔁</button>}<button className={'nx' + (all ? ' stop' : '')} onClick={playAll} aria-label={all ? '停止' : tx.all} data-testid={tp + '-playall'}>{all ? '⏹' : '▶'}</button></div>
     </div>)
 }

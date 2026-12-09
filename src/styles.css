@@ -557,8 +557,11 @@ h1{font-weight:800;letter-spacing:-.6px}
 .wcard{position:relative;display:flex;align-items:center;gap:10px;margin:0 124px 6px 0;padding:8px 34px 8px 8px;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.9);border-radius:16px;box-shadow:0 6px 18px rgba(40,60,110,.12);text-align:left}
 .wcard .wcsay{flex:0 0 auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(59,130,255,.14);color:var(--blue)}
 .wcard .wcmain{display:flex;flex-direction:column;line-height:1.2}.wcard .wcmain .th{font-size:24px;font-weight:600}.wcard .wcrom{font-size:14px}
-.wcard .wczh{flex:1;font-size:15px;color:var(--ink)}
+.wcard .wczh{flex:1;font-size:18px;font-weight:600;color:var(--ink)}.wcard .wczh .wcv{font-weight:400}
 .wcard .wcx{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;color:#8a93a6;font-size:13px}
+.wcard{touch-action:none;user-select:none;-webkit-user-select:none}.wcard .wcgrip{position:absolute;left:50%;top:4px;width:34px;height:4px;margin-left:-17px;border-radius:2px;background:rgba(120,130,150,.35)}
+.wcard .wcv{display:block;margin-top:3px;font-size:11.5px;color:var(--sub);line-height:1.35}.wcard .wcv b{font-weight:600;color:var(--ink)}
+.taprom .tsyl.on{background:rgba(59,130,255,.16);border-radius:6px}
 .dlgpage>.wcard{position:fixed;left:12px;right:80px;bottom:calc(var(--sab) + 18px);z-index:7;margin:0}
 
 /* ================= TikTok 收藏（Tiktok.tsx） ================= */

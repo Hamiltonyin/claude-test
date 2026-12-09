@@ -350,9 +350,11 @@ export function VideoBar({ vid, big, onSize }: { vid: React.RefObject<HTMLVideoE
 }
 
 /** 可以点的拼音：每个音节是一个按钮，点了回调 onTap(音节)（用来查这个音节的元音）。颜色和 ColorRoman 一样按声调着色。 */
-export function TapRoman({ roman, onTap, className = 'rom' }: { roman: string; onTap: (syl: string) => void; className?: string }) {
+export function TapRoman({ roman, onTap, className = 'rom', base = 0, on = [] }: { roman: string; onTap: (syl: string, idx: number) => void; className?: string; base?: number; on?: number[] }) {
+  // idx：这个音节是整句拼音里的第几个（base 是前面几段已有的音节数），用来对到泰文里的词
   const parts = roman.split(/([-\s｜,，]+)/)
-  return <div className={className + ' taprom'}>{parts.map((p, i) => /^[-\s｜,，]+$/.test(p) || !p ? p : <button key={i} className="tsyl" style={{ color: TONE_COLOR[toneCodes(p)] ?? undefined }} onClick={e => { e.stopPropagation(); onTap(p) }} data-testid="tap-syl">{p}</button>)}</div>
+  let k = base - 1
+  return <div className={className + ' taprom'}>{parts.map((p, i) => { if (/^[-\s｜,，]+$/.test(p) || !p) return p; const idx = ++k; return <button key={i} className={'tsyl' + (on.includes(idx) ? ' on' : '')} style={{ color: TONE_COLOR[toneCodes(p)] ?? undefined }} onClick={e => { e.stopPropagation(); onTap(p, idx) }} data-testid="tap-syl">{p}</button> })}</div>
 }
 
 /** 一个音节的元音说明卡（滚轴里点拼音、元音页搜索都用它） */

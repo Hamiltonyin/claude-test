@@ -35,6 +35,20 @@ try {
   await page.locator('[data-testid=wheel-item].on [data-testid=tw]', { hasText: 'รู้' }).tap(); await page.waitForSelector('[data-testid=wcard]')
   await page.evaluate(() => { document.querySelector('[data-testid=wheel]').scrollTop = 150 }); await page.waitForTimeout(700)
   assert.equal(await page.locator('[data-testid=wcard]').count(), 0); ok('滑到下一句，词卡自动收起')
+  // 点拼音：也弹词卡（意思 + 元音），泰文对应的词高亮
+  await page.locator('[data-testid=wheel-item].on [data-testid=tap-syl]', { hasText: 'lên' }).tap(); await page.waitForSelector('[data-testid=wcard]')
+  const c2 = await page.textContent('[data-testid=wcard]'); assert(c2.includes('เล่น') && c2.includes('玩') && c2.includes('元音'), c2); ok('点拼音 lên → 词卡：เล่น 玩 + 元音')
+  assert.equal(await page.textContent('[data-testid=wheel-item].on [data-testid=tw].on'), 'เล่น'); ok('泰文里的「เล่น」同时高亮')
+  assert.equal(await page.textContent('[data-testid=wheel-item].on [data-testid=tap-syl].on'), 'lên'); ok('拼音 lên 也高亮')
+  await page.locator('[data-testid=wheel-item].on [data-testid=tw]', { hasText: 'ที่อื่น' }).tap(); await page.waitForTimeout(200)
+  assert.deepEqual(await page.locator('[data-testid=wheel-item].on [data-testid=tap-syl].on').allTextContents(), ['thîi', 'ɯ̀ɯn']); ok('点泰文「ที่อื่น」→ 拼音 thîi-ɯ̀ɯn 两个音节都高亮')
+  // 拖动词卡换位置，记住
+  const box = await page.locator('[data-testid=wcard]').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + 30); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2, box.y - 200, { steps: 6 }); await page.mouse.up()
+  const box2 = await page.locator('[data-testid=wcard]').boundingBox(); assert(box2.y < box.y - 150, box.y + ' → ' + box2.y); ok(`词卡可以拖上去（${Math.round(box.y)} → ${Math.round(box2.y)}）`)
+  await page.tap('[data-testid=wcard-close]'); await page.locator('[data-testid=wheel-item].on [data-testid=tw]').first().tap(); await page.waitForSelector('[data-testid=wcard]')
+  const box3 = await page.locator('[data-testid=wcard]').boundingBox(); assert(Math.abs(box3.y - box2.y) < 5); ok('再打开还在拖过去的位置')
+  await page.tap('[data-testid=wcard-close]')
   mp3.length = 0; await page.locator('[data-testid=wheel-item].on .dz').tap(); await page.waitForTimeout(1200)
   assert(mp3.some(f => f.startsWith('lyr-bai-klai-klai')) || (await page.evaluate(() => window.__said.length)) > 0); ok('点中文那行：照样播放整句')
 } catch (e) { bad++; console.error('✗', e.message) }

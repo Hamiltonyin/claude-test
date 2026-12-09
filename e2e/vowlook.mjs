@@ -19,8 +19,8 @@ try {
   assert(await page.locator('[data-testid=vow-combos] .combo').count() >= 12); ok('元音页底部有「元音 + 尾音」表')
   // 歌词滚轴：点中间那句的拼音音节
   await page.tap('.sthead .close'); await page.tap('[data-testid=tab-cats]'); await page.tap('[data-testid=open-lyrics]'); await page.tap('[data-testid=lyr-yu-trong-nee]'); await page.waitForSelector('[data-testid=wheel]'); await page.waitForTimeout(400)
-  await page.locator('[data-testid=wheel-item].on [data-testid=tap-syl]').first().tap(); await page.waitForSelector('[data-testid=vinfo]')
-  assert((await page.textContent('[data-testid=vinfo]')).includes('元音')); ok('歌词滚轴：点拼音音节 → 下方弹出这个音节的元音说明')
+  await page.locator('[data-testid=wheel-item].on [data-testid=tap-syl]').first().tap(); await page.waitForSelector('[data-testid=wcard-vowel]')
+  assert((await page.textContent('[data-testid=wcard-vowel]')).includes('元音')); ok('歌词滚轴：点拼音音节 → 词卡里有这个词的意思和这个音节的元音')
   assert(errors.length === 0, errors.join('\n')); ok('无页面错误')
 } catch (e) { bad++; console.error('✗', e.message); await page.screenshot({ path: '/tmp/vl-fail.png' }) }
 await b.close(); try { process.kill(-srv.pid) } catch {}; process.exit(bad ? 1 : 0)
