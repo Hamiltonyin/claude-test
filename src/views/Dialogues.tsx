@@ -4,7 +4,8 @@ import { lookupSyllable } from '../lib/vowelLookup'
 import { playFile, playSystem, prefetchAudio, stopAudio } from '../lib/audio'
 import { get, put, del } from '../lib/db'
 
-interface Line { n: number; who?: string; me?: boolean; th: string; roman: string; zh: string; clip: string; t?: [number, number] }
+type Tok = [string, string, string, string?]   // 泰文、拼音、中文、录音 id（构建时切好的词）
+interface Line { n: number; who?: string; me?: boolean; th: string; roman: string; zh: string; clip: string; t?: [number, number]; w?: Tok[] }
 type Item = Line | { sec: string }
 interface Edit { th?: string; roman?: string; zh?: string }
 interface Dlg { id: string; title: string; scene?: string; intro?: string; emoji: string; items: Item[] }
@@ -52,7 +53,28 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
   const [mode, setMode] = useState<'chat' | 'wheel'>(() => pref(K, 'mode', 'wheel'))
   const [pos, setPos] = useState(0)                     // 滚轴当前位置（第几句，带小数）
   const selN = Math.round(pos)
-  useEffect(() => { setVq(null) }, [selN, cur?.id])   // 滑到别的句子：收起元音卡
+  useEffect(() => { setVq(null); setWq(null) }, [selN, cur?.id])   // 滑到别的句子：收起元音卡/词卡
+  // 逐词：点泰文里的一个词 → 下方弹出这个词的读音和意思（再点一次或点 ✕ 返回）
+  const [wq, setWq] = useState<{ n: number; i: number; t: Tok } | null>(null)
+  const sayWord = (t: Tok) => { stopAudio(); if (t[3]) void playFile(t[3], false).catch(() => playSystem(t[0], false).catch(() => {})); else void playSystem(t[0], false).catch(() => {}) }
+  const tapWord = (e: React.MouseEvent, n: number, i: number, t: Tok) => {
+    e.stopPropagation(); setVq(null)
+    if (wq && wq.n === n && wq.i === i) { setWq(null); return }
+    setWq({ n, i, t }); sayWord(t)
+  }
+  const ThWords = ({ l, className }: { l: Line; className: string }) => {
+    if (!l.w || edits[l.n]?.th) return <div className={className} lang="th">{l.th}</div>   // 改过泰文：原来的切词对不上了
+    return <div className={className + ' words'} lang="th" data-testid="th-words">{l.w.map((t, i) => t[2]
+      ? <span key={i} className={'tw' + (wq?.n === l.n && wq.i === i ? ' on' : '')} onClick={e => tapWord(e, l.n, i, t)} data-testid="tw">{t[0]}</span>
+      : <span key={i}>{t[0]}</span>)}</div>
+  }
+  const WordCard = () => wq && (
+    <div className="wcard" data-testid="wcard" onClick={e => e.stopPropagation()}>
+      <button className="wcsay" onClick={() => sayWord(wq.t)} aria-label="再听一遍" data-testid="wcard-say"><Speaker /></button>
+      <div className="wcmain"><b className="th" lang="th">{wq.t[0]}</b><ColorRoman roman={wq.t[1]} className="wcrom" /></div>
+      <div className="wczh" data-testid="wcard-zh">{wq.t[2]}</div>
+      <button className="wcx" onClick={() => setWq(null)} aria-label="返回" data-testid="wcard-close">✕</button>
+    </div>)
   const wheel = useRef<HTMLDivElement>(null)
   const raf = useRef(0)
   // 每一句内容的实际高度 → 放大到中间时最多放大多少倍，保证整句都在毛玻璃框（高 150px）里
@@ -285,7 +307,7 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
                     onClick={() => { if (k !== sel) wheelTo(k); else if (hidden) setPeek(new Set(peek).add(l.n)); else if (vurl && vclips[l.n]) playClip(l); else playOne(l) }}>
                     <div className="wic" style={lens(off, fit[l.n])} ref={el => { if (el) wics.current.set(l.n, el); else wics.current.delete(l.n) }}>
                     {secOf.get(l.n) && <div className="wsec">{secOf.get(l.n)}</div>}
-                    {hidden ? <div className="th masked" lang="th">{mask(l)}</div> : <div className={"th" + (l.th.length > 16 ? " long" : "")} lang="th">{l.th}</div>}
+                    {hidden ? <div className="th masked" lang="th">{mask(l)}</div> : k === sel ? <ThWords l={l} className={"th" + (l.th.length > 16 ? " long" : "")} /> : <div className={"th" + (l.th.length > 16 ? " long" : "")} lang="th">{l.th}</div>}
                     {showRoman && !hidden && (k === sel ? <TapRom roman={l.roman} /> : <Rom roman={l.roman} />)}
                     {showZh && <div className="dz">{l.zh}</div>}
                     </div>
@@ -296,6 +318,7 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
           </div>
           <div className="wheelfoot">
             {vq && <VowelInfoCard q={vq} onClose={() => setVq(null)} />}
+            <WordCard />
             <div className="wnav">{act && <button className="gdot" onClick={() => wheelTo(Math.max(0, sel - 1))} disabled={sel <= 0} aria-label="上一句" data-testid="wheel-prev">▲</button>}<span className="wcount" data-testid="wheel-count">{sel + 1} / {lines.length}{selLine && edits[selLine.n] && <em className="edtag" data-testid={tp + '-edited'}> · 已改</em>}</span>{act && <button className="gdot" onClick={() => wheelTo(Math.min(lines.length - 1, sel + 1))} disabled={sel >= lines.length - 1} aria-label="下一句" data-testid="wheel-next">▼</button>}</div>
             {lines[sel] && <div className="wactions">{actions(lines[sel])}</div>}
           </div>
@@ -310,7 +333,7 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
             <div key={i} ref={el => { if (el) refs.current.set(it.n, el); else refs.current.delete(it.n) }} className={'lyr' + (playing === it.n ? ' on' : '')} data-testid="lyr-line">
               <b className="lno">{it.n}</b>
               <div className="lbody" onClick={() => hidden ? setPeek(new Set(peek).add(it.n)) : real ? playClip(it) : playOne(it)}>
-                {hidden ? <div className="th masked" lang="th">{mask(it)}</div> : <div className="th" lang="th">{it.th}</div>}
+                {hidden ? <div className="th masked" lang="th">{mask(it)}</div> : <ThWords l={it} className="th" />}
                 {showRoman && !hidden && <Rom roman={it.roman} />}
                 {showZh && <div className="dz">{it.zh}</div>}
               </div>
@@ -319,7 +342,7 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
             <div key={i} ref={el => { if (el) refs.current.set(it.n, el); else refs.current.delete(it.n) }} className={'bub ' + (it.me ? 'me' : 'other') + (playing === it.n ? ' on' : '')} data-testid="bubble">
               <div className="who">{it.who}{edited && <em className="edtag" data-testid={tp + '-edited'}> · 已修改</em>}</div>
               <div className="bbody" onClick={() => hidden ? setPeek(new Set(peek).add(it.n)) : real ? playClip(it) : playOne(it)}>
-                {hidden ? <div className="th masked" lang="th">点一下看泰文</div> : <div className="th" lang="th">{it.th}</div>}
+                {hidden ? <div className="th masked" lang="th">点一下看泰文</div> : <ThWords l={it} className="th" />}
                 {showRoman && !hidden && <Rom roman={it.roman} />}
                 {showZh && <div className="dz">{it.zh}</div>}
               </div>
@@ -327,6 +350,7 @@ export default function Dialogues({ onClose, kind = 'dlg' }: { onClose: () => vo
             </div>)
         })() : <div key={i} className="dsec"><span>{(it0 as { sec: string }).sec}</span></div>)}
       </div>)}
+      {mode !== 'wheel' && <WordCard />}
       <div className="dlgbar">{K === 'lyr' && <button className={'loopbtn' + (loop ? ' on' : '')} onClick={() => setLoop(!loop)} aria-label={loop ? '关闭循环' : '循环播放'} aria-pressed={loop} data-testid="lyr-loop">🔁</button>}<button className={'nx' + (all ? ' stop' : '')} onClick={playAll} aria-label={all ? '停止' : tx.all} data-testid={tp + '-playall'}>{all ? '⏹' : '▶'}</button></div>
     </div>)
 }

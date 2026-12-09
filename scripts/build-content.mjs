@@ -1,6 +1,7 @@
 // 生成 public/content/library.json：内置种子词 + content/*.csv（每天一个文件，如 content/day-003.csv）。
 // 供 ① 应用在线合并新增课程 ② 音频生成脚本 使用。只新增，不会改动用户本地学习记录。
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
+import { buildDict, segment } from './segment.mjs'
 import * as seed from '../src/data/seed.ts'
 
 import { parseCSV } from '../src/lib/csv.ts'
@@ -242,6 +243,20 @@ if (existsSync(dirD)) for (const f of readdirSync(dirD).filter(f => f.endsWith('
     if (c[4]) { const m = c[4].match(/^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/); if (!m || +m[2] <= +m[1]) { console.error(`✗ ${f}:${i + 1} 起止秒格式应为 1.2-3.4`); bad++; continue } t = [+m[1], +m[2]] }
     n++; cur.items.push({ n, who: c[0], me: c[0] === '我', th: c[1], roman: c[2], zh: c[3], ...(t ? { t } : {}), clip: `dlg-${cur.id}-${String(n).padStart(2, '0')}` })
   }
+}
+// 逐词：歌词和对话的每一句切成词（带拼音、中文），点一个词就能看意思。没收录的词只是没有解释，不算错误；
+// 想补：在 content/glossary.txt 加一行 `泰文|拼音|中文`。`node scripts/build-content.mjs --unknown` 列出所有没收录的块
+{
+  const { dict, bad: gbad } = buildDict(words, existsSync('public/content/parts.json') ? JSON.parse(readFileSync('public/content/parts.json', 'utf8')) : {})
+  for (const m of gbad) { console.error('✗ ' + m); bad++ }
+  const unknown = new Map(); let lines = 0, full = 0
+  for (const x of [...lyrics, ...dialogues]) for (const it of x.items) if (it.th) {
+    it.w = segment(it.th, dict); lines++
+    const u = it.w.filter(t => !t[2] && /[\u0E00-\u0E7F]/.test(t[0])); if (!u.length) full++
+    for (const t of u) unknown.set(t[0], (unknown.get(t[0]) ?? '') || it.th)
+  }
+  console.log(`逐词：${lines} 句，${full} 句每个词都有解释，没收录的块 ${unknown.size} 个`)
+  if (process.argv.includes('--unknown')) for (const [k, v] of unknown) console.log(`  ? ${k}    ← ${v}`)
 }
 if (bad) { console.error(`${bad} 行对话校验失败，已中止`); process.exit(1) }
 writeFileSync('public/content/dialogues.json', JSON.stringify(dialogues))

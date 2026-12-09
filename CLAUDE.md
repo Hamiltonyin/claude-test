@@ -35,6 +35,7 @@ en/                 英语 App（独立的 vite 配置，见 en/README.md）
 | `categories.json` | 学习页的分类；`groups[].cats[].words` 是泰文列表 |
 | `dialogues/*.txt` | 首行 `# id\|标题\|场景\|emoji`，`== 小节`，每行 `说话人\|泰文\|拼音\|中文`，可选第 5 段视频起止秒 `1.2-3.4` |
 | `lyrics/*.txt` | 首行 `# id\|标题\|简介\|emoji`，每行 `泰文\|拼音（用 ｜ 分词组）\|中文`，可选第 4 段起止秒 |
+| `glossary.txt` | 逐词解释的补充词典 `泰文\|拼音\|中文`。构建时 `scripts/segment.mjs` 把每句歌词/对话切成词（词库 + 句子解释部件 + 这里），存进 lyrics.json/dialogues.json 的 `w`；App 里点词弹词卡。`node scripts/build-content.mjs --unknown` 列出没收录的词，新加歌词/对话后要补齐 |
 | `sentence-notes.txt` | 句子的逐词解释：`句子\|词/拼音=释义+词/拼音=释义\|为什么这样说`，拼起来必须等于原句 |
 | `parts.txt` `roots.txt` `mnemonics.txt` | 词语拆解、构词规律、记忆法 |
 | `patterns.json` `classifiers.json` `verbs.json` `vowels.json` `tones.json` | 常用句式、量词、动词图集、元音、声调 |
