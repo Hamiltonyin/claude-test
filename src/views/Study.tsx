@@ -118,7 +118,7 @@ export default function Study({ title, ids, mode, onClose, startIdx, onDetail }:
     rate(word.id, lv); rated.current.add(word.id)
     if (lv >= 3) setBurst(b => b + 1)
     setJudge({ k: Date.now(), lv })
-    if (lv === 1 && settings.requeueStrange !== false && (requeued.current.get(word.id) ?? 0) < 2) {
+    if (lv === 1 && settings.requeueStrange === true && (requeued.current.get(word.id) ?? 0) < 2) {
       requeued.current.set(word.id, (requeued.current.get(word.id) ?? 0) + 1)
       const q = [...queue]; q.splice(Math.min(idx + 6, q.length), 0, word.id); setQueue(q); return q.length
     }
@@ -177,7 +177,7 @@ export default function Study({ title, ids, mode, onClose, startIdx, onDetail }:
     rated.current.add(word.id)
     if (lv >= 3) setBurst(b => b + 1)
     let q = queue
-    if (lv === 1 && settings.requeueStrange !== false && (mode === 'today' || mode === 'review' || mode === 'catchup' || mode === 'weak') && (requeued.current.get(word.id) ?? 0) < 2) {
+    if (lv === 1 && settings.requeueStrange === true && (mode === 'today' || mode === 'review' || mode === 'catchup' || mode === 'weak') && (requeued.current.get(word.id) ?? 0) < 2) {
       requeued.current.set(word.id, (requeued.current.get(word.id) ?? 0) + 1)
       q = [...queue]; q.splice(Math.min(idx + 6, q.length), 0, word.id); setQueue(q)
     }
