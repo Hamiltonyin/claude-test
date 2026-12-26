@@ -24,7 +24,10 @@ export async function hasFile(id: string): Promise<boolean> {
 }
 
 /** 播放存档音频。slow=true 为 0.8 倍速（保持音高）。必须在用户手势回调中同步调用。 */
-export function playFile(id: string, slow: boolean, suffix = ''): Promise<void> {
+export function playFile(id: string, slow: boolean, suffix = ''): Promise<void> { return playUrl(audioUrl(id, suffix), slow) }
+/** 播放任意地址的音频（同一个 <audio> 元素，锁屏后也能接着放下一个）。 */
+export const audioElement = () => getEl()
+export function playUrl(url: string, slow = false): Promise<void> {
   stopAudio()
   const a = getEl()
   a.preservesPitch = true
@@ -38,7 +41,7 @@ export function playFile(id: string, slow: boolean, suffix = ''): Promise<void> 
     }
     const rate = slow ? 0.8 : 1
     a.defaultPlaybackRate = rate
-    a.src = audioUrl(id, suffix)
+    a.src = url
     a.playbackRate = rate
     const p = a.play()   // 同步调用，保持用户手势
     p?.catch((e: any) => {
